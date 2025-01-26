@@ -31,9 +31,40 @@ function substitute.operator(options)
     substitute.state.curpos = vim.api.nvim_win_get_cursor(0)
   end
   vim.o.operatorfunc = "v:lua.require'substitute'.operator_callback"
-  vim.api.nvim_feedkeys("g@" .. (options.motion or ""), "mi", false)
+  vim.api.nvim_feedkeys("g@" .. (options.motion or ""), "ni", false)
 end
 
+local H = {}
+H.get_region_indent = function(mark_from, mark_to)
+  local l_from, l_to = H.get_mark(mark_from)[1], H.get_mark(mark_to)[1]
+  local lines = vim.api.nvim_buf_get_lines(0, l_from - 1, l_to, true)
+  return H.compute_indent(lines)
+end
+H.update_indent = function(lines, new_indent)
+  -- Replace current indent with new indent without affecting blank lines
+  local n_cur_indent = H.compute_indent(lines):len()
+  return vim.tbl_map(function(l)
+    if l:find("^%s*$") ~= nil then
+      return l
+    end
+    return new_indent .. l:sub(n_cur_indent + 1)
+  end, lines)
+end
+H.compute_indent = function(lines)
+  local res_indent, res_indent_width = nil, math.huge
+  local blank_indent, blank_indent_width = nil, math.huge
+  for _, l in ipairs(lines) do
+    local cur_indent = l:match("^%s*")
+    local cur_indent_width = cur_indent:len()
+    local is_blank = cur_indent_width == l:len()
+    if not is_blank and cur_indent_width < res_indent_width then
+      res_indent, res_indent_width = cur_indent, cur_indent_width
+    elseif is_blank and cur_indent_width < blank_indent_width then
+      blank_indent, blank_indent_width = cur_indent, cur_indent_width
+    end
+  end
+  return res_indent or blank_indent or ""
+end
 function substitute.operator_callback(vmode)
   local marks = utils.get_marks(0, vmode)
   substitute.state.vmode = vmode
@@ -45,7 +76,10 @@ function substitute.operator_callback(vmode)
     local regcontents = vim.fn.getreg(state.register)
     local regtype = vim.fn.getregtype(state.register)
     local replacement = vim.split(regcontents:rep(substitute.state.count):gsub("\n$", ""), "\n")
-
+    if state.vmode == "line" then
+      local init_indent = vim.api.nvim_get_current_line():match("^(%s*)")
+      replacement = H.update_indent(replacement, init_indent)
+    end
     local subs_marks = utils.substitute_text(0, marks.start, marks.finish, vmode, replacement, regtype)
 
     vim.api.nvim_buf_set_mark(0, "[", subs_marks[1].start.row, subs_marks[1].start.col, {})

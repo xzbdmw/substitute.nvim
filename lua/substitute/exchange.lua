@@ -80,7 +80,7 @@ function exchange.operator(options)
   if config.options.exchange.preserve_cursor_position then
     vim.b.exchange_curpos = vim.api.nvim_win_get_cursor(0)
   end
-  vim.api.nvim_feedkeys(string.format("g@%s", options.motion or ""), "mi", false)
+  vim.api.nvim_feedkeys(string.format("g@%s", options.motion or ""), "ni", false)
 end
 
 function exchange.visual(options)
