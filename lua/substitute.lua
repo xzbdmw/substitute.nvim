@@ -154,7 +154,7 @@ function substitute.highlight_substituted_text(marks)
       "SubstituteSubstituted",
       { mark.start.row - 1, mark.start.col },
       { mark.finish.row - 1, mark.finish.col },
-      { inclusive = false }
+      { inclusive = false, substitute = true }
     )
   end
 
@@ -163,6 +163,10 @@ function substitute.highlight_substituted_text(marks)
     0,
     vim.schedule_wrap(function()
       vim.api.nvim_buf_clear_namespace(0, substitute.hl_substitute, 0, -1)
+      if require("config.utils").has_namespace("on_yank_visual") then
+        pcall(_G.indent_update)
+      end
+      vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("on_yank_visual"), 0, -1)
     end)
   )
 end
